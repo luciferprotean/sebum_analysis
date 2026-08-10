@@ -90,7 +90,6 @@ MUMBAI_DURATION_OPTIONS = [
     "1–5 years",
     "5–10 years",
     "10+ years",
-    "Since birth",
 ]
 
 # Sentinel option that unlocks the free-text "specify ethnicity" field.
