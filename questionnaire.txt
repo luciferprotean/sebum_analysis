@@ -1,3 +1,5 @@
+AIzaSyBb8KVYGgTOyaEh9pecXHsVtb4yej6dVXU
+
 1. How soon after washing your face does your skin appear shiny or oily?
 
     Less than 1 hour (4 points)
@@ -84,3 +86,7 @@
     Normal/Smooth (2 points)
 
     Rough or tight/dry (0 points)
+
+How is the weather in your home state?
+How long have you been staying in Mumbai? 
+When Other not listed chosen, allow user to enter data

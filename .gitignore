@@ -19,6 +19,9 @@ sebumresearch-362b682ddd02.json
 data/*.csv
 !data/.gitkeep
 
+# Claude Code project notes (kept local, not for the public repo)
+CLAUDE.md
+
 # OS / editor
 .DS_Store
 Thumbs.db

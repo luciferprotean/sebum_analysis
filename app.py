@@ -30,7 +30,7 @@ CSV_PATH = os.path.join(DATA_DIR, "responses.csv")
 # if a submission can't reach the sheet (so no response is ever lost).
 GOOGLE_SHEETS_SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
-SEX_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"]
+SEX_OPTIONS = ["Male", "Female"]
 
 # Ethnicity options, grouped by broad category (Streamlit's selectbox has no
 # native optgroup support, so the category is prefixed onto each label to
@@ -76,6 +76,25 @@ ETHNICITY_OPTIONS = [
     "Other / Not listed",
     "Prefer not to say",
 ]
+
+WEATHER_OPTIONS = [
+    "Hot and humid",
+    "Hot and dry",
+    "Cold and humid",
+    "Cold and dry",
+    "Temperate and mild",
+]
+
+MUMBAI_DURATION_OPTIONS = [
+    "Less than 1 year",
+    "1–5 years",
+    "5–10 years",
+    "10+ years",
+    "Since birth",
+]
+
+# Sentinel option that unlocks the free-text "specify ethnicity" field.
+ETHNICITY_OTHER_VALUE = "Other / Not listed"
 
 # The 8-item oily-skin questionnaire, parsed from questionnaire.txt.
 # Each option is (label_shown_to_respondent, points_awarded).
@@ -171,20 +190,32 @@ QUESTIONS: list[dict] = [
 SEX_POINTS: dict[str, int] = {}
 ETHNICITY_POINTS: dict[str, int] = {}
 PLACE_OF_BIRTH_POINTS: dict[str, int] = {}
+MUMBAI_DURATION_POINTS: dict[str, int] = {}
 ANCESTRAL_HOMETOWN_POINTS: dict[str, int] = {}
+ANCESTRAL_HOMETOWN_WEATHER_POINTS: dict[str, int] = {}
 
 
 def AGE_POINTS(age: int) -> int:  # noqa: N802 - kept upper-case for symmetry with the dicts above
     return 0
 
 
-def demographic_score(sex: str, age: int, place_of_birth: str, ancestral_hometown: str, ethnicity: str) -> int:
+def demographic_score(
+    sex: str,
+    age: int,
+    place_of_birth: str,
+    mumbai_duration: str,
+    ancestral_hometown: str,
+    ancestral_hometown_weather: str,
+    ethnicity: str,
+) -> int:
     """Sums any points configured for the demographic fields (all 0 by default)."""
     return (
         SEX_POINTS.get(sex, 0)
         + AGE_POINTS(age)
         + PLACE_OF_BIRTH_POINTS.get(place_of_birth.strip(), 0)
+        + MUMBAI_DURATION_POINTS.get(mumbai_duration, 0)
         + ANCESTRAL_HOMETOWN_POINTS.get(ancestral_hometown.strip(), 0)
+        + ANCESTRAL_HOMETOWN_WEATHER_POINTS.get(ancestral_hometown_weather, 0)
         + ETHNICITY_POINTS.get(ethnicity, 0)
     )
 
@@ -199,7 +230,9 @@ def csv_fieldnames() -> list[str]:
         "sex",
         "age",
         "place_of_birth",
+        "mumbai_duration",
         "ancestral_hometown",
+        "ancestral_hometown_weather",
         "ethnicity",
     ]
     for i in range(1, len(QUESTIONS) + 1):
@@ -265,25 +298,48 @@ st.write(
     "Your responses are recorded anonymously for research purposes."
 )
 
+# The "About you" demographic fields live outside the form (rather than
+# inside st.form) on purpose: the Ethnicity field below needs to reveal a
+# free-text input the instant "Other / Not listed" is picked, and widgets
+# inside a Streamlit form don't rerun the script until the form is
+# submitted. Keeping these fields as normal top-level widgets lets that
+# rerun happen immediately. Only the questionnaire + submit button need
+# form batching, so they remain in st.form below.
+st.subheader("About you")
+
+col1, col2 = st.columns(2)
+with col1:
+    sex = st.radio("Sex", SEX_OPTIONS, index=None)
+with col2:
+    age = st.number_input("Age", min_value=0, max_value=120, value=None, step=1, placeholder="Enter your age")
+
+place_of_birth = st.text_input("Place of birth")
+mumbai_duration = st.selectbox(
+    "How long have you been staying in Mumbai?",
+    MUMBAI_DURATION_OPTIONS,
+    index=None,
+    placeholder="Select an option",
+)
+ancestral_hometown = st.text_input("Ancestral hometown")
+ancestral_hometown_weather = st.selectbox(
+    "How is the weather in your ancestral hometown?",
+    WEATHER_OPTIONS,
+    index=None,
+    placeholder="Select an option",
+)
+ethnicity = st.selectbox(
+    "Ethnicity",
+    ETHNICITY_OPTIONS,
+    index=None,
+    placeholder="Select an ethnicity",
+)
+ethnicity_other = ""
+if ethnicity == ETHNICITY_OTHER_VALUE:
+    ethnicity_other = st.text_input("Please specify your ethnicity")
+
+st.divider()
+
 with st.form("sebum_survey_form"):
-    st.subheader("About you")
-
-    col1, col2 = st.columns(2)
-    with col1:
-        sex = st.radio("Sex", SEX_OPTIONS, index=None)
-    with col2:
-        age = st.number_input("Age", min_value=0, max_value=120, value=None, step=1, placeholder="Enter your age")
-
-    place_of_birth = st.text_input("Place of birth")
-    ancestral_hometown = st.text_input("Ancestral hometown")
-    ethnicity = st.selectbox(
-        "Ethnicity",
-        ETHNICITY_OPTIONS,
-        index=None,
-        placeholder="Select an ethnicity",
-    )
-
-    st.divider()
     st.subheader("Questionnaire")
 
     selected_answers: list[str | None] = []
@@ -303,10 +359,16 @@ if submitted:
         missing.append("Age")
     if not place_of_birth.strip():
         missing.append("Place of birth")
+    if not mumbai_duration:
+        missing.append("How long have you been staying in Mumbai")
     if not ancestral_hometown.strip():
         missing.append("Ancestral hometown")
+    if not ancestral_hometown_weather:
+        missing.append("Ancestral hometown weather")
     if not ethnicity:
         missing.append("Ethnicity")
+    if ethnicity == ETHNICITY_OTHER_VALUE and not ethnicity_other.strip():
+        missing.append("Ethnicity (please specify)")
     for i, answer in enumerate(selected_answers, start=1):
         if answer is None:
             missing.append(f"Question {i}")
@@ -314,13 +376,21 @@ if submitted:
     if missing:
         st.error("Please complete the following before submitting: " + ", ".join(missing))
     else:
+        # When the respondent typed a custom ethnicity, that free text *is*
+        # the recorded ethnicity value (it replaces the "Other / Not
+        # listed" placeholder) rather than living in a separate column, so
+        # analysis/plotting works off a single ethnicity column.
+        recorded_ethnicity = ethnicity_other.strip() if ethnicity == ETHNICITY_OTHER_VALUE else ethnicity
+
         row = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "sex": sex,
             "age": int(age),
             "place_of_birth": place_of_birth.strip(),
+            "mumbai_duration": mumbai_duration,
             "ancestral_hometown": ancestral_hometown.strip(),
-            "ethnicity": ethnicity,
+            "ancestral_hometown_weather": ancestral_hometown_weather,
+            "ethnicity": recorded_ethnicity,
         }
 
         question_points_total = 0
@@ -330,7 +400,15 @@ if submitted:
             row[f"q{i}_points"] = points
             question_points_total += points
 
-        d_score = demographic_score(sex, int(age), place_of_birth, ancestral_hometown, ethnicity)
+        d_score = demographic_score(
+            sex,
+            int(age),
+            place_of_birth,
+            mumbai_duration,
+            ancestral_hometown,
+            ancestral_hometown_weather,
+            recorded_ethnicity,
+        )
         row["demographic_points"] = d_score
         row["total_score"] = question_points_total + d_score
 
