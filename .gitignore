@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+.Python
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Google service-account credentials (never commit these)
+sebumresearch-362b682ddd02.json
+*service-account*.json
+*credentials*.json
+
+# Survey response data (contains respondent-submitted data; keep out of git)
+data/*.csv
+!data/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
