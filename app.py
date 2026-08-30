@@ -74,7 +74,6 @@ ETHNICITY_OPTIONS = [
     "Other — Anglo-Indian",
     "Other — Jewish (Bene Israel)",
     "Other / Not listed",
-    "Prefer not to say",
 ]
 
 WEATHER_OPTIONS = [
