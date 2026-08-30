@@ -333,7 +333,14 @@ ethnicity = st.selectbox(
 )
 ethnicity_other = ""
 if ethnicity == ETHNICITY_OTHER_VALUE:
-    ethnicity_other = st.text_input("Please specify your ethnicity")
+    ethnicity_other = st.text_input(
+        "Please specify your ethnicity :red[*]",
+        help='Required because you selected "Other / Not listed".',
+    )
+    st.caption(
+        ':red[*] This field is mandatory — you must enter your ethnicity '
+        'before you can submit.'
+    )
 
 st.divider()
 
